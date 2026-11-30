@@ -322,7 +322,11 @@ body.warp-out #stage,body.warp-out header,body.warp-out #timeline,body.warp-out 
 #hint b{font-size:20px}
 .toast{position:fixed;left:50%;bottom:190px;transform:translateX(-50%);background:rgba(var(--pn),.95);padding:10px 16px;border-radius:99px;
   border:1px solid rgba(var(--w),.2);z-index:80;animation:fade .3s}
-@media (max-width:600px){:root{--s:96px;--sun:120px}.btn span{display:none}}
+@media (max-width:600px){:root{--s:96px;--sun:120px}.btn span{display:none}
+#timeline{height:106px}.tl-in{height:100px}.tl-c small{display:none}
+.tl-axis,.tl-m,.tl-dt{top:78px}.tl-d{top:75px}.tl-ml,.tl-dl{top:86px}.tl-today b{display:none}
+.tl-c{font-size:10.5px;gap:5px;padding:0 8px 0 6px}.tl-c small{font-size:9px}
+#tlctl{top:172px;right:auto;left:50%;transform:translateX(-50%)}#tlctl button{padding:4px 12px}}
 
 /* ---------- light theme ---------- */
 html.light{--w:24,32,64;--pn:255,255,255;--bg0:#e9edf7;--bg1:#fbfcff;--star:rgba(80,100,170,.55);--ink:#1b2142;color-scheme:light}
@@ -753,7 +757,7 @@ function drawTimeline(){paintTlCtl();
   const keep=tl._drawn?tl.scrollLeft:null;
   const dn=iso=>{const [y,m,d]=iso.split('-').map(Number);return Date.UTC(y,m-1,d)/864e5};
   const today=dn(todayISO()),first=items.length?dn(items[0].dt):today,last=items.length?dn(items[items.length-1].dt):today+60;
-  const start=Math.min(today,first)-5,end=Math.max(today,last)+14,vw=tl.clientWidth||innerWidth,span=end-start,PX=tlMode==='week'?(vw-120)/8:tlMode==='month'?(vw-120)/32:tlMode==='all'?Math.max(3,(vw-160)/span):16,W=Math.max(span*PX+80,vw);
+  const start=Math.min(today,first)-5,end=Math.max(today,last)+14,vw=tl.clientWidth||innerWidth,span=end-start,mob=innerWidth<=600,PX=mob?(tlMode==='week'?40:tlMode==='month'?16:tlMode==='all'?Math.max(3,(vw-60)/span):8):tlMode==='week'?(vw-120)/8:tlMode==='month'?(vw-120)/32:tlMode==='all'?Math.max(3,(vw-160)/span):16,W=Math.max(span*PX+80,vw);
   const inn=document.createElement('div');inn.className='tl-in';inn.style.width=W+'px';
   inn.innerHTML='<div class="tl-axis"></div>';
   const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -765,13 +769,13 @@ function drawTimeline(){paintTlCtl();
   inn.insertAdjacentHTML('beforeend',`<div class="tl-today" style="left:${(today-start)*PX}px"><b>today</b></div>`);
   const laneEnd=[-1e9,-1e9,-1e9];
   items.forEach(it=>{
-    const full=(it.t.time?it.t.time+' ':'')+it.t.text,x=(dn(it.dt)-start)*PX,label=full.length>34?full.slice(0,33)+'…':full;
-    const dd=new Date(it.dt+'T00:00:00'),ds=dd.getDate()+' '+MN[dd.getMonth()],w=Math.min(300,62+label.length*6+ds.length*5.5);
+    const full=(it.t.time?it.t.time+' ':'')+it.t.text,x=(dn(it.dt)-start)*PX,ML=mob?15:34,label=full.length>ML?full.slice(0,ML-1)+'…':full;
+    const dd=new Date(it.dt+'T00:00:00'),ds=dd.getDate()+' '+MN[dd.getMonth()],w=mob?Math.min(200,34+label.length*5.8):Math.min(300,62+label.length*6+ds.length*5.5);
     let l=laneEnd.findIndex(e=>x>=e+6);if(l<0)l=laneEnd.indexOf(Math.min(...laneEnd));
     laneEnd[l]=x+w;
     const c=document.createElement('div');
     c.className='tl-c'+(it.dt<todayISO()?' late':'')+(it.t.due?'':' planned');
-    c.style.cssText=`left:${(x-4).toFixed(0)}px;top:${4+l*23}px;--c:var(--p${it.n.c})`;
+    c.style.cssText=`left:${(x-4).toFixed(0)}px;top:${4+l*(mob?22:23)}px;--c:var(--p${it.n.c})`;
     c.title=it.n.name+' — '+full+(it.t.due?'':' (planned in the week)');
     c.innerHTML='<i></i><span></span><small></small>';
     c.children[1].textContent=label;c.children[2].textContent=ds;
