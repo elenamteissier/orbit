@@ -87,6 +87,18 @@ Notes: Obsidian must be installed on the same computer. If the note isn't found,
 
 The planner has its own **Link file** / **Save** / **Load** too. Browser storage is per browser and per file location, so use **Link file** or **Save** if you want a safety net.
 
+## On your phone, and sync between devices
+
+Orbit runs in any browser, so it works on a phone too. Turn on **GitHub Pages** for this repo (Settings → Pages → Deploy from a branch → `main` / root) and open `https://<your-username>.github.io/orbit/` on your phone. Then **Add to Home Screen** (Safari: Share → Add to Home Screen; Chrome: ⋮ → Add to Home screen) and it opens like an app.
+
+To keep your computer and phone in step, use the **☁ Sync** button. It saves your Orbit and weekly planner to a **private** GitHub repo that only you can open:
+
+1. Create a new **private** repo, for example `orbit-data`.
+2. On GitHub go to Settings → Developer settings → Fine-grained tokens, make a token that can access **only that repo**, with **Contents: Read and write**.
+3. In Orbit press **Sync**, enter `your-username/orbit-data`, paste the token and press **Connect**. Do the same on your phone.
+
+The token stays on that device. Changes are uploaded a moment after you make them and downloaded when you come back to the app. If you edit on two devices at the same time, the most recent edit wins; the replaced copy is kept once in your browser as a backup.
+
 ## Tech
 
 Plain HTML, CSS and JavaScript — no dependencies, no build step. Orbit lives in `index.html`, the planner in `weekly-planner.html`.

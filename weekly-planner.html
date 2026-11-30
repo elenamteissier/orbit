@@ -2,6 +2,7 @@
 <!-- Orbit Week — © 2026 Elena Teissier. Released under the MIT License. -->
 <html lang="en">
 <head>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png"><meta name="theme-color" content="#070b16"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Orbit">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&display=swap" rel="stylesheet">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -418,7 +419,7 @@ function fixTA(s){if(!Array.isArray(s.events))s.events=[];if(!Array.isArray(s.fi
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.tasks))return fixTA(Object.assign(defaults(),s))}catch(e){}return null}
 let S=load()||defaults();
 let view=mondayOf(today());
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(window.fileSync)window.fileSync();try{pushPlans()}catch(e){}}
+function save(){S._mod=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(window.fileSync)window.fileSync();try{pushPlans()}catch(e){}}
 
 /* ============ capacity helpers ============ */
 const dayIso=i=>addDays(view,i);
@@ -846,6 +847,113 @@ syncFromOrbit();try{pushPlans()}catch(e){}
 const resync=()=>{if(document.hidden)return;applyPal();if(syncFromOrbit()){save();render()}};
 document.addEventListener('visibilitychange',resync);window.addEventListener('focus',resync);window.addEventListener('storage',resync);
 render();
+</script>
+<script>window.CLOUD_DEFAULT_OKEY='orbit-v1';</script>
+<script>
+/* ---------- cloud sync (private GitHub repo) ---------- */
+(function(){
+  const CFG='orbit-cloud-v1',STK='orbit-cloud-state',DEF_REPO='elenamteissier/orbit-data';
+  const isPlanner=typeof orbitRead==='function';
+  const orbitKey=()=>isPlanner?((orbitRead()||{}).k||window.CLOUD_DEFAULT_OKEY||'orbit-v1'):KEY;
+  const weekKey=()=>isPlanner?KEY:'week-v1';
+  const FILES=()=>[{path:'orbit.json',key:orbitKey(),ok:o=>o&&o.root},{path:'week.json',key:weekKey(),ok:o=>o&&Array.isArray(o.tasks)}];
+  const rd=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+  const cfg=()=>rd(CFG,{}),stGet=()=>rd(STK,{});
+  let inner=false;const put=(k,v)=>{inner=true;try{localStorage.setItem(k,v)}finally{inner=false}};
+  const enc=s=>btoa(unescape(encodeURIComponent(s))),dec=b=>decodeURIComponent(escape(atob(b.replace(/\n/g,''))));
+  const strip=o=>{const c=Object.assign({},o);delete c._mod;return JSON.stringify(c)};
+  const hash=o=>{const s=strip(o);let x=5381;for(let i=0;i<s.length;i++)x=((x<<5)+x+s.charCodeAt(i))|0;return x+':'+s.length};
+  const gh=(c,method,path,body)=>fetch('https://api.github.com/repos/'+c.repo+'/contents/'+path,{method,cache:'no-store',headers:{Authorization:'Bearer '+c.token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},body:body?JSON.stringify(body):undefined});
+  const fail=r=>new Error(r.status===401?'Token rejected':r.status===403?'Token has no access to this repo':r.status===404?'Repo not found':'GitHub error '+r.status);
+  let busy=false,again=false,status={s:'off',t:''},reloadWanted=false;
+  async function syncFile(c,f,allowUp,tries){
+    const r=await gh(c,'GET',f.path);let remote=null,sha=null;
+    if(r.status===200){const j=await r.json();sha=j.sha;try{remote=JSON.parse(dec(j.content))}catch(e){}if(remote&&!f.ok(remote))remote=null}
+    else if(r.status===404){const rr=await fetch('https://api.github.com/repos/'+c.repo,{cache:'no-store',headers:{Authorization:'Bearer '+c.token,Accept:'application/vnd.github+json'}});if(!rr.ok)throw fail(rr)}
+    else throw fail(r);
+    let local=null;try{local=JSON.parse(localStorage.getItem(f.key))}catch(e){}if(local&&!f.ok(local))local=null;
+    const st=stGet(),base=(st[f.path]||{}).h,lh=local&&hash(local),rh=remote&&hash(remote);
+    const mark=h=>{const s=stGet();s[f.path]={h};put(STK,JSON.stringify(s))};
+    if(remote&&local&&lh===rh){mark(rh);return 'same'}
+    if(!remote&&!local)return 'empty';
+    let dir;
+    if(!remote){if(!base&&!allowUp)return 'needs-upload';dir='push'}
+    else if(!local)dir='pull';
+    else if(!base)dir='pull';
+    else if(lh===base&&rh!==base)dir='pull';
+    else if(rh===base&&lh!==base)dir='push';
+    else dir=(remote._mod||0)>(local._mod||0)?'pull':'push';
+    if(dir==='pull'){const old=localStorage.getItem(f.key);if(old)put('orbit-cloud-backup-'+f.path,old);put(f.key,JSON.stringify(remote));mark(rh);return 'pulled'}
+    const p=await gh(c,'PUT',f.path,Object.assign({message:'sync '+f.path,content:enc(JSON.stringify(local))},sha?{sha}:{}));
+    if(p.status===409||p.status===422){if(tries<2)return syncFile(c,f,allowUp,tries+1);throw new Error('Conflict, try again')}
+    if(!p.ok)throw fail(p);
+    mark(lh);return 'pushed'}
+  async function sync(allowUp){
+    const c=cfg();if(!c.token||!c.repo||c.off)return;
+    if(busy){again=true;return}
+    busy=true;paint({s:'busy'});let pulled=false,needs=false;
+    try{for(const f of FILES()){const r=await syncFile(c,f,!!allowUp||!!c.init,0);if(r==='pulled')pulled=true;if(r==='needs-upload')needs=true}
+      if(!needs&&!c.init){c.init=true;put(CFG,JSON.stringify(c))}
+      paint({s:needs?'needs':'ok',t:new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})});
+      if(pulled)applyPull()}
+    catch(e){paint({s:'err',t:e.message||String(e)})}
+    busy=false;if(again){again=false;setTimeout(()=>sync(),400)}
+    return status}
+  function applyPull(){const a=document.activeElement;if(a&&/INPUT|TEXTAREA/.test(a.tagName)){reloadWanted=true;toast('Updated from the cloud, will refresh when you finish typing');return}location.reload()}
+  document.addEventListener('focusout',()=>{if(reloadWanted)setTimeout(()=>{const a=document.activeElement;if(!(a&&/INPUT|TEXTAREA/.test(a.tagName)))location.reload()},300)});
+  /* push soon after the page writes its data */
+  let tm=0;
+  const origSet=Storage.prototype.setItem;
+  Storage.prototype.setItem=function(k,v){origSet.call(this,k,v);if(!inner&&this===localStorage&&(k===orbitKey()||k===weekKey())){clearTimeout(tm);tm=setTimeout(()=>sync(),2500)}};
+  /* UI */
+  const css=document.createElement('style');css.textContent=`
+  #clBtn .cd{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:rgba(var(--w),.35);vertical-align:1px}
+  #clBtn.ok .cd{background:#3ddc84}#clBtn.busy .cd{background:#ffb703;animation:clp 1s infinite}#clBtn.err .cd,#clBtn.needs .cd{background:#ff5a4f}
+  @keyframes clp{50%{opacity:.3}}
+  #clBox{position:fixed;inset:0;z-index:300;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);padding:16px}
+  #clBox.on{display:flex}
+  #clBox .cl{width:min(420px,100%);background:rgb(var(--pn));color:var(--ink,#fff);border:1px solid rgba(var(--w),.3);border-radius:14px;padding:18px;font:13px/1.45 inherit;max-height:90vh;overflow:auto}
+  #clBox h3{margin:0 0 6px;font-size:15px;letter-spacing:.06em}
+  #clBox p{margin:6px 0;opacity:.8;font-size:12px}
+  #clBox label{display:block;margin:10px 0 3px;font-size:11px;letter-spacing:.08em;opacity:.75}
+  #clBox input{width:100%;box-sizing:border-box;padding:9px 10px;border-radius:8px;border:1px solid rgba(var(--w),.3);background:rgba(var(--w),.08);color:inherit;font:inherit}
+  #clBox .row{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+  #clSt{margin-top:10px;font-size:12px;min-height:16px}#clSt.err{color:#ff7a70}
+  #clToast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:310;background:rgba(0,0,0,.8);color:#fff;padding:9px 14px;border-radius:10px;font-size:12px;display:none}
+  `;document.head.appendChild(css);
+  const btn=document.createElement('button');btn.className='btn';btn.id='clBtn';btn.innerHTML='<span class="cd"></span>Sync';
+  const theme=document.getElementById('themeBtn');(theme?theme.parentNode:document.body).insertBefore(btn,theme||null);
+  const box=document.createElement('div');box.id='clBox';
+  box.innerHTML=`<div class="cl"><h3>☁ Sync between devices</h3>
+   <p>Your Orbit and weekly planner are saved to a <b>private GitHub repo</b> that only you can open, so the same data shows on your computer and your phone.</p>
+   <label>PRIVATE REPO (owner/name)</label><input id="clRepo" autocapitalize="off" spellcheck="false">
+   <label>ACCESS TOKEN (stays on this device)</label><input id="clTok" type="password" autocapitalize="off" spellcheck="false" placeholder="github_pat_…">
+   <p>Create it at github.com → Settings → Developer settings → Fine-grained tokens. Give it only that one repo, with <b>Contents: Read and write</b>.</p>
+   <div id="clSt"></div>
+   <div class="row"><button class="btn" id="clGo">Connect</button><button class="btn" id="clNow">Sync now</button><button class="btn" id="clOff">Disconnect</button><button class="btn" id="clX">Close</button></div></div>`;
+  document.body.appendChild(box);
+  const tt=document.createElement('div');tt.id='clToast';document.body.appendChild(tt);
+  const toast=m=>{tt.textContent=m;tt.style.display='block';setTimeout(()=>tt.style.display='none',3500)};
+  const $=id=>document.getElementById(id);
+  function paint(s){if(s)status=s;const c=cfg(),on=c.token&&c.repo&&!c.off;
+    btn.className='btn '+(on?(status.s==='busy'?'busy':status.s==='err'?'err':status.s==='needs'?'needs':'ok'):'');
+    btn.title=!on?'Sync between devices':status.s==='err'?('Sync problem: '+status.t):status.s==='needs'?'No cloud copy yet':'Synced '+(status.t||'');
+    const e=$('clSt');if(e){e.className=status.s==='err'?'err':'';e.textContent=!on?'Not connected.':status.s==='busy'?'Syncing…':status.s==='err'?status.t:status.s==='needs'?'No cloud copy yet. Press Connect to upload this device’s data.':'Connected. Last synced '+(status.t||'just now')+'.'}}
+  btn.onclick=()=>{const c=cfg();$('clRepo').value=c.repo||DEF_REPO;$('clTok').value=c.token||'';paint();box.classList.add('on')};
+  $('clX').onclick=()=>box.classList.remove('on');
+  box.addEventListener('click',e=>{if(e.target===box)box.classList.remove('on')});
+  $('clGo').onclick=async()=>{const repo=$('clRepo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\/$/,''),token=$('clTok').value.trim();
+    if(!/^[^\/\s]+\/[^\/\s]+$/.test(repo)||!token){paint({s:'err',t:'Enter the repo as owner/name and paste the token.'});return}
+    put(CFG,JSON.stringify({repo,token}));await sync(false);
+    if(status.s==='needs'){if(confirm('There is no cloud copy yet. Upload the data on THIS device as the first copy?'))await sync(true)}
+    };
+  $('clNow').onclick=()=>sync(false);
+  $('clOff').onclick=()=>{const c=cfg();c.off=true;c.token='';put(CFG,JSON.stringify(c));paint({s:'off'})};
+  paint();
+  const arm=()=>{if(arm.d)return;arm.d=1;document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync(false)});window.addEventListener('focus',()=>sync(false));setInterval(()=>{if(!document.hidden)sync(false)},45000)};
+  arm();if(cfg().token)setTimeout(()=>sync(false),900);
+  window.cloudSync=()=>sync(false);window.cloudOpen=()=>btn.onclick();
+})();
 </script>
 </body>
 </html>
