@@ -394,6 +394,13 @@ html.dune #dvsky,html.dune .dvt,html.dune .dvit{border-radius:4px}
 .dvst{transform-box:fill-box;transform-origin:center;animation:dvtw var(--d,3s) ease-in-out infinite;animation-delay:var(--dl,0s);filter:drop-shadow(0 0 3px rgba(255,255,255,.9))}
 @keyframes dvtw{0%,100%{opacity:.12;transform:scale(.6)}50%{opacity:1;transform:scale(1.2)}}
 @media (prefers-reduced-motion:reduce){.dvst{animation:none;opacity:.8}}
+
+#dayv{background:transparent!important}html.dvon main,html.dvon header{visibility:hidden}
+.dvit .o{width:18px;height:18px;margin-top:0;background:transparent;box-shadow:none;position:relative;border-width:2px}
+.dvit .o:hover{background:color-mix(in srgb,var(--c) 30%,transparent)}
+.dvit .o:checked{background:var(--c);box-shadow:0 0 8px var(--c)}
+.dvit .o:checked::after{content:"✓";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#0b1020;line-height:1}
+.dvt{backdrop-filter:blur(2px)}
 </style>
 </head>
 <body>
@@ -941,8 +948,8 @@ function items(d){
   eventsOn(d).forEach(e=>{const s=toMin(e.start),en=toMin(e.end);out.push({k:'ev',ev:e,label:e.label,s,e:en!=null&&en>s?en:(s!=null?s+60:null),c:PALETTES[palKey()][2]})});
   tasksOn(d).forEach(t=>{const s=toMin(t.time);out.push({k:'tk',t,label:t.text,s,e:s!=null?s+(t.blocks||1)*50:null,c:colorOf(t,idx)})});
   return out}
-function openDay(d){dayOpen=d;let el=$('#dayv');if(!el){el=document.createElement('div');el.id='dayv';document.body.appendChild(el)}el.classList.add('on');document.body.style.overflow='hidden';drawDay()}
-function closeDay(){dayOpen=null;const el=$('#dayv');if(el)el.classList.remove('on');document.body.style.overflow=''}
+function openDay(d){dayOpen=d;let el=$('#dayv');if(!el){el=document.createElement('div');el.id='dayv';document.body.appendChild(el)}el.classList.add('on');document.documentElement.classList.add('dvon');document.body.style.overflow='hidden';drawDay()}
+function closeDay(){dayOpen=null;const el=$('#dayv');if(el)el.classList.remove('on');document.documentElement.classList.remove('dvon');document.body.style.overflow=''}
 function drawDay(){
   const el=$('#dayv');if(!el||!dayOpen)return;const d=dayOpen,T=today(),isT=d===T,sun=sunTimes(d),its=items(d),dt=parse(d);
   const keep=el.scrollTop,tkeep=(el.querySelector('.dvt')||{}).scrollTop;
