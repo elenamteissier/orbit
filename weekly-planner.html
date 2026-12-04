@@ -374,6 +374,22 @@ html.light .dvn{background:rgba(40,50,110,.12)}
 .dvbl button{background:none;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:2px 9px;cursor:pointer}
 @media(max-width:760px){header{flex-wrap:wrap;gap:6px;padding:8px 10px}header .btn{padding:6px 10px;font-size:12px}header .title{font-size:15px}
 main{padding:6px 10px 60px}#board{grid-template-columns:minmax(0,1fr)}#days{grid-template-columns:minmax(0,1fr)}.day{min-height:0}#top{display:flex;flex-direction:column;gap:12px}#top>*{min-width:0}}
+
+.dvinfo{background:rgba(0,0,0,.3);backdrop-filter:blur(6px);padding:9px 13px;border-radius:12px;font-size:11.5px}
+#dvsky{box-shadow:0 10px 40px rgba(0,0,0,.35),0 0 50px rgba(var(--tr),.12)}
+.dvm{border-top-color:var(--sunc,var(--g))}.dvm i{color:var(--sunc,var(--g))}
+.dvit{border-left:4px solid var(--c);background:linear-gradient(100deg,color-mix(in srgb,var(--c) 26%,rgba(var(--pn),.9)),color-mix(in srgb,var(--c) 9%,rgba(var(--pn),.9)))}
+.dvit.ev,.dvit.fx{border-left-width:1px}
+.dvt{background:linear-gradient(180deg,rgba(var(--w),.03),rgba(var(--w),.015));box-shadow:inset 0 0 40px rgba(var(--tr),.04)}
+.dvn{background:linear-gradient(180deg,rgba(var(--vr),.14),rgba(0,0,30,.3))}
+html.light .dvn{background:rgba(var(--vr),.1)}
+.dvside h3{display:flex;align-items:center;gap:8px}.dvside h3::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--t);box-shadow:0 0 8px var(--t)}
+.dvh .tt{font-size:24px;letter-spacing:2px}
+html.dune #dvsky,html.dune .dvt,html.dune .dvit{border-radius:4px}
+
+.dvit{touch-action:pan-y}.dvit.lift{z-index:9;transition:none;box-shadow:0 14px 34px rgba(0,0,0,.5),0 0 20px var(--c);cursor:grabbing;opacity:.95}
+.dvit.tk,.dvit.ev{cursor:grab}.dvit .rz{position:absolute;left:30%;right:30%;bottom:2px;height:6px;border-radius:3px;background:var(--c);opacity:0;cursor:ns-resize;transition:.15s}.dvit:hover .rz{opacity:.7}
+#dvun{min-height:44px;border-radius:12px;transition:.15s}#dvun.drop{outline:2px dashed var(--t);outline-offset:3px;background:rgba(var(--tr),.1)}
 </style>
 </head>
 <body>
@@ -901,14 +917,18 @@ function sunTimes(ds){
   if(c<=-1)return{rise:0,set:1439,polar:'day'};if(c>=1)return{rise:720,set:721,polar:'night'};
   const ha=Math.acos(c)/R;return{rise:720-4*(geo.lon+ha)-eq+tz,set:720-4*(geo.lon-ha)-eq+tz}}
 function mix(a,b,t){return a.map((v,i)=>Math.round(v+(b[i]-v)*t))}
-function skyColors(m,s){ // top, bottom of sky for minute m
-  const NI=[[4,7,22],[12,16,44]],DW=[[58,52,110],[255,150,90]],DY=[[40,110,200],[150,205,245]];
-  const d=Math.min(Math.abs(m-s.rise),Math.abs(m-s.set));
+const dkc=[5,7,20],H2=h=>hex2rgb(h);
+function skyPal(){const P=PALETTES[palKey()],K=palKey();
+  let r={night:[mix(H2(P[2]),dkc,.88),mix(H2(P[1]),dkc,.78)],dawn:[mix(H2(P[2]),dkc,.55),H2(P[5])],day:[mix(H2(P[1]),dkc,.2),lighten(P[0],.6)],sun:H2(P[6]),ground:mix(H2(P[2]),dkc,.9),snow:0};
+  if(K==='Dune')r={night:[[22,12,9],[74,32,18]],dawn:[[96,42,24],[232,140,62]],day:[[196,112,52],[247,208,146]],sun:[242,212,154],ground:[40,18,10],snow:0};
+  if(K==='Christmas')r={night:[[5,20,15],[14,54,37]],dawn:[[44,30,62],[214,96,84]],day:[[38,104,92],[176,218,204]],sun:[245,197,66],ground:[236,243,246],snow:1};
+  if(K==='Winter')r={night:[[8,16,34],[26,46,80]],dawn:[[62,72,122],[184,164,204]],day:[[72,132,188],[226,239,249]],sun:[255,244,214],ground:[232,241,248],snow:1};
+  return r}
+function skyColors(m,s){const q=skyPal();
   const day=m>s.rise&&m<s.set;let t;
   if(day)t=Math.min(1,(Math.min(m-s.rise,s.set-m))/70);else t=-Math.min(1,Math.min(Math.abs(m-s.rise),Math.abs(m-s.set))/60);
-  let a,b;
-  if(t>=0){a=mix(DW[0],DY[0],t);b=mix(DW[1],DY[1],t)}else{a=mix(DW[0],NI[0],-t);b=mix(DW[1],NI[1],-t)}
-  return[`rgb(${a})`,`rgb(${b})`]}
+  const f=i=>t>=0?mix(q.dawn[i],q.day[i],t):mix(q.dawn[i],q.night[i],-t);
+  return[`rgb(${f(0)})`,`rgb(${f(1)})`]}
 function colorOf(t,idx){const P=PALETTES[palKey()];if(t.src&&idx){const r=idx.get(t.src.replace('orbit:',''));if(r&&r.n&&r.n.c!=null)return P[r.n.c%P.length]}return P[0]}
 function fixedRange(f){const m=/(\d{1,2})(?::(\d{2}))?\s*[–-]\s*(\d{1,2})(?::(\d{2}))?/.exec(f.label||'');return m?[+m[1]*60+(+m[2]||0),+m[3]*60+(+m[4]||0)]:null}
 function items(d){
@@ -926,22 +946,27 @@ function drawDay(){
   // ---- sky
   const W=Math.max(320,Math.min(1100,(el.clientWidth||innerWidth)-32)),H=250,hy=170,cx=W/2,rx=W*.4,ryD=140,ryN=62,N=1440-(sun.set-sun.rise);
   const pos=m=>{m=((m%1440)+1440)%1440;let th,ry;if(m>=sun.rise&&m<=sun.set){th=Math.PI*(1-(m-sun.rise)/(sun.set-sun.rise));ry=ryD}else{const tn=m>sun.set?m-sun.set:m+1440-sun.set;th=-Math.PI*tn/N;ry=ryN}return[cx+rx*Math.cos(th),hy-ry*Math.sin(th)]};
-  const ref=isT?nm:(sun.rise+sun.set)/2,[c1,c2]=skyColors(ref,sun),night=!(ref>sun.rise&&ref<sun.set);
+  const ref=isT?nm:(sun.rise+sun.set)/2,[c1,c2]=skyColors(ref,sun),night=!(ref>sun.rise&&ref<sun.set),Q=skyPal(),Pp=PALETTES[palKey()],sc=Q.sun.join(','),K=palKey();
+  el.style.setProperty('--sunc','rgb('+sc+')');
+  const gr=Q.snow?`rgb(${Q.ground})`:`rgba(${Q.ground},.78)`,arcStops=K==='Rainbow'?Pp.slice(0,7):[Pp[5],Pp[6],Pp[0]],passed=isT?Math.max(0,Math.min(100,(nm-sun.rise)/(sun.set-sun.rise)*100)):0;
+  const aD=`M${cx-rx} ${hy}A${rx} ${ryD} 0 0 1 ${cx+rx} ${hy}`,aN=`M${cx+rx} ${hy}A${rx} ${ryN} 0 0 1 ${cx-rx} ${hy}`;
   let svg=`<defs><linearGradient id="dvg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient>
-   <radialGradient id="dvs"><stop offset="0" stop-color="#fff6c8"/><stop offset=".35" stop-color="#ffcf4d"/><stop offset="1" stop-color="#ffb703" stop-opacity="0"/></radialGradient></defs>
+   <linearGradient id="dva" x1="0" y1="0" x2="1" y2="0">${arcStops.map((c,i)=>`<stop offset="${i/(arcStops.length-1)}" stop-color="${c}"/>`).join('')}</linearGradient>
+   <radialGradient id="dvs"><stop offset="0" stop-color="rgb(${mix(Q.sun,[255,255,255],.6)})"/><stop offset=".3" stop-color="rgb(${sc})"/><stop offset="1" stop-color="rgb(${sc})" stop-opacity="0"/></radialGradient></defs>
    <rect width="${W}" height="${H}" fill="url(#dvg)"/>`;
-  for(let i=0;i<46;i++){const x=(i*173)%W,y=(i*97)%150;svg+=`<circle cx="${x}" cy="${y}" r="${i%5?.9:1.5}" fill="#fff" opacity="${night?.8:.15}"/>`}
-  svg+=`<ellipse cx="${cx}" cy="${hy}" rx="${rx}" ry="${ryD}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-dasharray="2 7" stroke-width="1.5"/>
-   <ellipse cx="${cx}" cy="${hy}" rx="${rx}" ry="${ryN}" fill="none" stroke="#fff" stroke-opacity=".14" stroke-dasharray="2 7"/>
-   <rect x="0" y="${hy}" width="${W}" height="${H-hy}" fill="rgba(5,8,20,.55)"/><line x1="0" x2="${W}" y1="${hy}" y2="${hy}" stroke="#fff" stroke-opacity=".5"/>
-   <text x="${cx-rx}" y="${hy+16}" fill="#fff" font-size="12" text-anchor="middle" opacity=".85">☀↑ ${hm(sun.rise)}</text><text x="${cx+rx}" y="${hy+16}" fill="#fff" font-size="12" text-anchor="middle" opacity=".85">☀↓ ${hm(sun.set)}</text>`;
-  // hour ticks on arc
-  for(let h=0;h<24;h++){const [x,y]=pos(h*60);svg+=`<circle cx="${x}" cy="${y}" r="1.8" fill="#fff" opacity=".35"/>`}
+  for(let i=0;i<52;i++){const x=(i*173)%W,y=(i*97)%160;svg+=`<circle cx="${x}" cy="${y}" r="${i%6?.9:1.6}" fill="#fff" opacity="${night?.85:.12}"/>`}
+  svg+=`<path d="${aN}" fill="none" stroke="#fff" stroke-opacity=".16" stroke-dasharray="2 7" stroke-width="1.5"/>
+   <path d="${aD}" fill="none" stroke="url(#dva)" stroke-opacity=".38" stroke-width="2" stroke-dasharray="1 8" stroke-linecap="round"/>`+(isT?`<path d="${aD}" pathLength="100" fill="none" stroke="url(#dva)" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="${passed} 100" style="filter:drop-shadow(0 0 5px rgb(${sc}))"/>`:`<path d="${aD}" fill="none" stroke="url(#dva)" stroke-width="2.4" stroke-opacity=".85" stroke-linecap="round" style="filter:drop-shadow(0 0 5px rgb(${sc}))"/>`);
+  svg+=`<rect x="0" y="${hy}" width="${W}" height="${H-hy}" fill="${gr}"/>`;
+  if(Q.snow){let p='';for(let x=-10;x<W+30;x+=34){const h=16+((x*7)%5)*5;p+=`<polygon points="${x},${hy+2} ${x+11},${hy-h} ${x+22},${hy+2}" fill="${K==='Winter'?'#2f5d6e':'#0e5a35'}" opacity=".9"/><polygon points="${x+3},${hy-h*.45} ${x+11},${hy-h-5} ${x+19},${hy-h*.45}" fill="${K==='Winter'?'#3a7387':'#137a47'}" opacity=".9"/>`}svg+=p;svg+=`<rect x="0" y="${hy}" width="${W}" height="${H-hy}" fill="${gr}"/>`}
+  svg+=`<line x1="0" x2="${W}" y1="${hy}" y2="${hy}" stroke="#fff" stroke-opacity="${Q.snow?.0:.45}"/>
+   <text x="${cx-rx}" y="${hy+18}" fill="${Q.snow?'#456':'#fff'}" font-size="12" text-anchor="middle" opacity=".9">↑ ${hm(sun.rise)}</text><text x="${cx+rx}" y="${hy+18}" fill="${Q.snow?'#456':'#fff'}" font-size="12" text-anchor="middle" opacity=".9">↓ ${hm(sun.set)}</text>`;
+  for(let h=0;h<24;h++){const [x,y]=pos(h*60),big=h%6===0;svg+=`<circle cx="${x}" cy="${y}" r="${big?2.6:1.5}" fill="#fff" opacity="${big?.7:.35}"/>`+(big&&h?`<text x="${x}" y="${y+(y<hy?-8:15)}" fill="#fff" opacity=".55" font-size="10" text-anchor="middle">${String(h).padStart(2,'0')}</text>`:'')}
   // items as planets
   its.filter(i=>i.s!=null).forEach(i=>{const [x,y]=pos(i.s),r=i.k==='tk'?7+(i.t.blocks||1)*2.5:8;
-    svg+=`<g class="dvp" data-i="${its.indexOf(i)}" style="cursor:pointer"><title>${esc(hm(i.s)+' '+i.label)}</title>`+(i.k==='ev'?`<rect x="${x-r}" y="${y-r}" width="${2*r}" height="${2*r}" transform="rotate(45 ${x} ${y})" fill="${i.c}" fill-opacity=".25" stroke="${i.c}" stroke-width="2"/>`:i.k==='fx'?`<rect x="${x-r}" y="${y-r/2}" width="${2*r}" height="${r}" rx="3" fill="#9aa4c0" fill-opacity=".5"/>`:`<circle cx="${x}" cy="${y}" r="${r+5}" fill="${i.c}" opacity=".22"/><circle cx="${x}" cy="${y}" r="${r}" fill="${i.c}" fill-opacity="${i.t.done?.25:.9}" stroke="#fff" stroke-opacity=".7" stroke-width="1.5"/>`)+`</g>`});
+    svg+=`<g class="dvp" data-i="${its.indexOf(i)}" style="cursor:pointer"><title>${esc(hm(i.s)+' '+i.label)}</title>`+(i.k==='ev'?`<rect x="${x-r}" y="${y-r}" width="${2*r}" height="${2*r}" transform="rotate(45 ${x} ${y})" fill="${i.c}" fill-opacity=".25" stroke="${i.c}" stroke-width="2"/>`:i.k==='fx'?`<rect x="${x-r}" y="${y-r/2}" width="${2*r}" height="${r}" rx="3" fill="#9aa4c0" fill-opacity=".5"/>`:`<circle cx="${x}" cy="${y}" r="${r+7}" fill="${i.c}" opacity=".18"/><circle cx="${x}" cy="${y}" r="${r+3}" fill="none" stroke="${i.c}" stroke-opacity=".6"/><circle cx="${x}" cy="${y}" r="${r}" fill="${i.c}" fill-opacity="${i.t.done?.25:.9}" stroke="#fff" stroke-opacity=".7" stroke-width="1.5"/>`)+`</g>`});
   // sun / moon marker
-  if(isT){const [x,y]=pos(nm),day=nm>sun.rise&&nm<sun.set;svg+=day?`<circle cx="${x}" cy="${y}" r="34" fill="url(#dvs)"/><circle cx="${x}" cy="${y}" r="13" fill="#ffd34d"/>`:`<circle cx="${x}" cy="${y}" r="11" fill="#e8ecf8"/><circle cx="${x+4}" cy="${y-2}" r="10" fill="${c1}"/>`}
+  if(isT){const [x,y]=pos(nm),day=nm>sun.rise&&nm<sun.set;svg+=day?`<circle cx="${x}" cy="${y}" r="46" fill="url(#dvs)"/><circle cx="${x}" cy="${y}" r="${K==='Dune'?17:13}" fill="rgb(${mix(Q.sun,[255,255,255],.35)})"/>`:`<circle cx="${x}" cy="${y}" r="11" fill="#e8ecf8"/><circle cx="${x+4}" cy="${y-2}" r="10" fill="${c1}"/>`}
   const dl=sun.set-sun.rise;
   const dayS=`<div class="dvinfo"><b>${DN[(dt.getDay()+6)%7]} ${fmt(d)}</b><br>↑ ${hm(sun.rise)} &nbsp; ↓ ${hm(sun.set)}<br>${Math.floor(dl/60)}h ${Math.round(dl%60)}m of daylight · ${esc(geo.name||'your place')}</div>`;
   // ---- timeline
@@ -981,12 +1006,36 @@ function drawDay(){
   const nt=$('#dvnote',el);nt.oninput=()=>{S.dayNote=S.dayNote||{};S.dayNote[dayOpen]=nt.value;save()};
   el.querySelectorAll('[data-bk]').forEach(b=>b.onclick=()=>{const t=S.tasks.find(x=>x.id===b.dataset.bk);if(t){t.day=dayOpen;save();render()}});
   const tl=$('.dvt',el);
-  el.querySelectorAll('.dvit,.dvp').forEach(b=>b.addEventListener('click',e=>{if(e.target.classList.contains('o'))return;const i=its[+b.dataset.i];i.k==='tk'?editTask(i.t):i.k==='ev'?openEvent(i.ev):0}));
+  el.querySelectorAll('.dvit,.dvp').forEach(b=>b.addEventListener('click',e=>{if(window._dvDrag||e.target.classList.contains('o')||e.target.classList.contains('rz'))return;const i=its[+b.dataset.i];i.k==='tk'?editTask(i.t):i.k==='ev'?openEvent(i.ev):0}));
   el.querySelectorAll('.dvit .o').forEach(c=>{const i=its[+c.closest('.dvit').dataset.i];c.onchange=()=>{i.t.done=c.checked;orbitPatch(i.t.src,{done:i.t.done});save();render()}});
   tl.querySelectorAll('.dvr').forEach(r=>{
     r.onclick=()=>{const m=+r.dataset.m;if(!orbitRead()){const q=modal(`<h2>New task · ${hm(m)}</h2><div class="fld"><label>Task</label><input class="tx" id="qt" maxlength="120"></div><div class="row"><button class="btn ghost" id="qx">Cancel</button><button class="btn primary" id="qo">Add</button></div>`);const go=()=>{const v=$('#qt',q).value.trim();if(!v)return;S.tasks.push({id:uid(),text:v,blocks:1,done:false,day:dayOpen,due:'',time:hm(m),src:''});save();q.close();render()};$('#qx',q).onclick=q.close;$('#qo',q).onclick=go;q.addEventListener('keydown',e=>{if(e.key==='Enter')go()});setTimeout(()=>$('#qt',q).focus(),0);return}askPlace('',(pid,v,tm)=>{if(!v)return;const id=pid?orbitAddTodo(pid,v,'',false,tm||hm(m)):null;S.tasks.push({id:uid(),text:v,blocks:1,done:false,day:dayOpen,due:'',time:tm||hm(m),src:id?'orbit:'+id:''});save();render()});setTimeout(()=>{const p=$('#pti');if(p&&!p.value)p.value=hm(m)},30)};
     r.ondragover=e=>{e.preventDefault();r.classList.add('drop')};r.ondragleave=()=>r.classList.remove('drop');
     r.ondrop=e=>{e.preventDefault();r.classList.remove('drop');const t=S.tasks.find(x=>x.id===(dragId||e.dataTransfer.getData('text/plain')));if(!t)return;t.day=dayOpen;t.time=hm(+r.dataset.m);orbitPatch(t.src,{time:t.time});save();render()}});
+
+  // ---- drag to move / resize blocks (mouse, pen and touch long-press)
+  el.querySelectorAll('.dvit').forEach(b=>{const i=its[+b.dataset.i];if(i.k==='fx')return;
+    if(i.k==='tk'){const rz=document.createElement('div');rz.className='rz';b.appendChild(rz);rz.onpointerdown=e=>{e.stopPropagation();e.preventDefault();rz.setPointerCapture(e.pointerId);const y0=e.clientY,d0=i.e-i.s;let nb=i.t.blocks||1;
+      rz.onpointermove=ev=>{nb=Math.max(1,Math.min(8,Math.round((d0+(ev.clientY-y0)/RH*60)/50)));b.style.height=Math.max(26,nb*50/60*RH-2)+'px'};
+      rz.onpointerup=()=>{rz.onpointermove=rz.onpointerup=null;window._dvDrag=1;setTimeout(()=>window._dvDrag=0,50);if(nb!==(i.t.blocks||1)){i.t.blocks=nb;save();render()}}}}
+    b.addEventListener('pointerdown',e=>{if(e.target.classList.contains('o')||e.target.classList.contains('rz')||e.button>0)return;
+      const touch=e.pointerType==='touch',y0=e.clientY,x0=e.clientX,top0=parseFloat(b.style.top),dur=i.e-i.s;let on=false,tm=null,ns=i.s,over=null;
+      const un=$('#dvun',el),pid=e.pointerId;
+      const start=()=>{on=true;b.classList.add('lift');try{b.setPointerCapture(pid)}catch(_){}};
+      if(touch)tm=setTimeout(start,320);
+      const mv=ev=>{const dy=ev.clientY-y0;
+        if(!on){if(!touch&&Math.abs(dy)+Math.abs(ev.clientX-x0)>5)start();else{if(touch&&Math.abs(dy)>8){clearTimeout(tm);cleanup()}return}}
+        ev.preventDefault();ns=Math.max(0,Math.min(1435-dur,Math.round((i.s+dy/RH*60)/15)*15));b.style.top=Y(ns)+'px';b.style.transform=`translateX(${ev.clientX-x0}px)`;
+        const t0=document.elementFromPoint(ev.clientX,ev.clientY);over=t0&&t0.closest('#dvun')?un:null;un.classList.toggle('drop',!!over&&i.k==='tk');
+        let lab=b.querySelector('small');if(lab)lab.textContent=hm(ns)+'–'+hm(ns+dur)};
+      const cleanup=()=>{clearTimeout(tm);window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',cleanup);window.removeEventListener('touchmove',tmv)};
+      const tmv=ev=>{if(on)ev.preventDefault()};
+      const up=ev=>{cleanup();un.classList.remove('drop');b.classList.remove('lift');if(!on)return;window._dvDrag=1;setTimeout(()=>window._dvDrag=0,50);
+        if(over&&i.k==='tk'){i.t.time='';orbitPatch(i.t.src,{time:''});save();render();return}
+        if(i.k==='tk'){i.t.time=hm(ns);orbitPatch(i.t.src,{time:i.t.time})}else{const sh=ns-i.s;i.ev.start=hm(ns);if(toMin(i.ev.end)!=null)i.ev.end=hm(toMin(i.ev.end)+sh)}
+        save();render()};
+      window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',cleanup);window.addEventListener('touchmove',tmv,{passive:false})});
+  });
   el.scrollTop=keep;if(tkeep!=null)tl.scrollTop=tkeep;
   if(!tl._seen&&isT){/* first open: bring "now" into view */ }
   if(!el._opened){el._opened=1}
