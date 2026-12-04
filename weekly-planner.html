@@ -390,6 +390,10 @@ html.dune #dvsky,html.dune .dvt,html.dune .dvit{border-radius:4px}
 .dvit{touch-action:pan-y}.dvit.lift{z-index:9;transition:none;box-shadow:0 14px 34px rgba(0,0,0,.5),0 0 20px var(--c);cursor:grabbing;opacity:.95}
 .dvit.tk,.dvit.ev{cursor:grab}.dvit .rz{position:absolute;left:30%;right:30%;bottom:2px;height:6px;border-radius:3px;background:var(--c);opacity:0;cursor:ns-resize;transition:.15s}.dvit:hover .rz{opacity:.7}
 #dvun{min-height:44px;border-radius:12px;transition:.15s}#dvun.drop{outline:2px dashed var(--t);outline-offset:3px;background:rgba(var(--tr),.1)}
+
+.dvst{transform-box:fill-box;transform-origin:center;animation:dvtw var(--d,3s) ease-in-out infinite;animation-delay:var(--dl,0s);filter:drop-shadow(0 0 3px rgba(255,255,255,.9))}
+@keyframes dvtw{0%,100%{opacity:.12;transform:scale(.6)}50%{opacity:1;transform:scale(1.2)}}
+@media (prefers-reduced-motion:reduce){.dvst{animation:none;opacity:.8}}
 </style>
 </head>
 <body>
@@ -954,7 +958,10 @@ function drawDay(){
    <linearGradient id="dva" x1="0" y1="0" x2="1" y2="0">${arcStops.map((c,i)=>`<stop offset="${i/(arcStops.length-1)}" stop-color="${c}"/>`).join('')}</linearGradient>
    <radialGradient id="dvs"><stop offset="0" stop-color="rgb(${mix(Q.sun,[255,255,255],.6)})"/><stop offset=".3" stop-color="rgb(${sc})"/><stop offset="1" stop-color="rgb(${sc})" stop-opacity="0"/></radialGradient></defs>
    <rect width="${W}" height="${H}" fill="url(#dvg)"/>`;
-  for(let i=0;i<52;i++){const x=(i*173)%W,y=(i*97)%160;svg+=`<circle cx="${x}" cy="${y}" r="${i%6?.9:1.6}" fill="#fff" opacity="${night?.85:.12}"/>`}
+  for(let i=0;i<64;i++){const x=(i*173+i*i*3)%W,y=(i*97+i*i)%162,big=i%7===0,r=big?1.9:i%3?.9:1.3;
+    if(!night){svg+=`<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" opacity=".1"/>`;continue}
+    const st=`--d:${(2.4+(i*37)%30/10).toFixed(1)}s;--dl:-${((i*53)%40/10).toFixed(1)}s`;
+    svg+=`<g class="dvst" style="${st}"><circle cx="${x}" cy="${y}" r="${r*3.2}" fill="#fff" opacity=".13"/>`+(big?`<path d="M${x} ${y-6}L${x+1.1} ${y-1.1}L${x+6} ${y}L${x+1.1} ${y+1.1}L${x} ${y+6}L${x-1.1} ${y+1.1}L${x-6} ${y}L${x-1.1} ${y-1.1}Z" fill="#fff" opacity=".9"/>`:'')+`<circle cx="${x}" cy="${y}" r="${r}" fill="#fff"/></g>`}
   svg+=`<path d="${aN}" fill="none" stroke="#fff" stroke-opacity=".16" stroke-dasharray="2 7" stroke-width="1.5"/>
    <path d="${aD}" fill="none" stroke="url(#dva)" stroke-opacity=".38" stroke-width="2" stroke-dasharray="1 8" stroke-linecap="round"/>`+(isT?`<path d="${aD}" pathLength="100" fill="none" stroke="url(#dva)" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="${passed} 100" style="filter:drop-shadow(0 0 5px rgb(${sc}))"/>`:`<path d="${aD}" fill="none" stroke="url(#dva)" stroke-width="2.4" stroke-opacity=".85" stroke-linecap="round" style="filter:drop-shadow(0 0 5px rgb(${sc}))"/>`);
   svg+=`<rect x="0" y="${hy}" width="${W}" height="${H-hy}" fill="${gr}"/>`;
