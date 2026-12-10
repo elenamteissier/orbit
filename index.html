@@ -1752,24 +1752,47 @@ buildPalMenu();applyPalette();route(true);
   #dpBox .it input{margin-top:3px;width:16px;height:16px;accent-color:var(--t,#7cf)}
   #dpBox .it b{font-weight:500}#dpBox .it small{display:block;opacity:.65;font-size:11.5px;margin-top:2px}
   #dpBox .row{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;align-items:center}
+  #dpBox .dp{display:flex;flex-direction:column}
+  #dpBox .doc{flex:1;width:100%;max-width:780px;margin:6px auto 0;padding:34px 44px 60px;box-sizing:border-box;background:rgba(var(--w),.045);border:1px solid rgba(var(--w),.1);border-radius:6px;font-size:16px;line-height:1.7;cursor:text}
+  #dpBox .doc .day{font-size:11px;letter-spacing:.2em;text-transform:uppercase;opacity:.45;margin:26px 0 8px 58px}
+  #dpBox .doc .day:first-child{margin-top:0}
+  #dpBox .para{display:flex;gap:14px;align-items:baseline;margin:0 0 12px}
+  #dpBox .para time{flex:0 0 44px;white-space:nowrap;font-size:10.5px;opacity:.35;text-align:right;font-variant-numeric:tabular-nums}
+  #dpBox .para .tx{flex:1;min-width:0;white-space:pre-wrap;outline:none;border-radius:4px;margin:-2px -6px;padding:2px 6px}
+  #dpBox .para .tx:focus{background:rgba(var(--w),.06)}
+  #dpBox .para .x{opacity:0;border:0;background:none;color:inherit;cursor:pointer;font-size:12px;padding:0 4px}
+  #dpBox .para:hover .x,#dpBox .para .x:focus{opacity:.5}
+  #dpBox .doc textarea.new{display:block;width:100%;min-height:140px;margin:0;padding:0 0 0 58px;border:0;border-radius:0;background:transparent;outline:none;resize:none;overflow:hidden;font-size:16px;line-height:1.7}
+  #dpBox .doc .hint{padding-left:58px;margin-top:18px}
+  #dpBox .req{font-size:11.5px;color:#ffb703;margin-left:4px}
   `;document.head.appendChild(css);
   const btn=document.createElement('button');btn.className='btn';btn.id='dpBtn';btn.innerHTML='✎ Dump<span class="bd"></span>';
   const cl=$('clBtn');(cl?cl.parentNode:document.body).insertBefore(btn,cl||null);
   const box=document.createElement('div');box.id='dpBox';document.body.appendChild(box);
-  let tab='dump',picked=new Set();
+  let tab='dump',picked=new Set(),drawing=false;const DK='orbit-dump-draft';
+  const requested=()=>{const p=plan();return !!(state.planNow&&(!p||(p.generated||0)<state.planNow))};
+  function flush(){const v=(localStorage.getItem(DK)||'').trim();localStorage.removeItem(DK);if(!v)return false;state.dump=state.dump||[];state.dump.push({id:uid(),ts:Date.now(),text:v});save();badge();return true}
+  async function planNow(){flush();if(!(state.dump||[]).length){toast('The dump is empty, nothing to plan yet');draw();return}
+    let c={};try{c=JSON.parse(localStorage.getItem('orbit-cloud-v1'))||{}}catch(e){}
+    if(!c.token||c.off){toast('Connect Sync first: the watcher reads your dump from there');return}
+    state.planNow=Date.now();save();draw();if(window.cloudSync)await window.cloudSync();toast('Plan requested: your PC makes it within a few minutes')}
   const plan=()=>{const p=rd(PK,null);return p&&Array.isArray(p.items)?p:null};
   const proposed=()=>{const p=plan();return p&&p.status==='proposed'?p:null};
   function badge(){const n=(state.dump||[]).length,p=proposed();btn.classList.toggle('has',!!(n||p));btn.querySelector('.bd').textContent=p?'plan':n}
   const TYPES=[['event','◈ Events in your planner'],['task','▪ Tasks to schedule'],['star','★ Stars on your star map'],['bubble','● New bubbles'],['obsidian','▤ Obsidian pages']];
   function draw(){
     const p=plan(),dump=state.dump||[],pr=proposed();
-    let h=`<div class="dp"><h3>✎ Dump &amp; evening plan</h3><div class="tabs"><button class="btn ${tab==='dump'?'on':''}" data-t="dump">Dump (${dump.length})</button><button class="btn ${tab==='plan'?'on':''}" data-t="plan">Evening plan${pr?' ●':''}</button><span style="flex:1"></span><button class="btn" id="dpX">Close</button></div>`;
+    const req=requested(),hm=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',hour12:false});
+    let h=`<div class="dp"><h3>✎ Dump &amp; evening plan</h3><div class="tabs"><button class="btn ${tab==='dump'?'on':''}" data-t="dump">Dump (${dump.length})</button><button class="btn ${tab==='plan'?'on':''}" data-t="plan">Evening plan${pr?' ●':''}</button><span style="flex:1"></span>${req?`<span class="req">Plan requested ${esc(hm(state.planNow))}</span>`:''}<button class="btn" id="dpNow" title="Ask the watcher on your PC to make the plan now instead of at 20:00">${req?'Plan again':'Plan now'}</button><button class="btn" id="dpX">Close</button></div>`;
     if(tab==='dump'){
-      h+=`<textarea id="dpTx" placeholder="Meeting with my supervisor: next meeting 17 Dec 14:00, send draft by Friday, idea: try the new assay…"></textarea><div class="hint">Write anything as it comes up. Around 20:00 the watcher sorts it into a plan you can tick. Ctrl+Enter to add.</div><div class="row" style="margin-top:6px"><button class="btn primary" id="dpAdd">Add to dump</button></div>`;
-      dump.slice().reverse().forEach(e=>{h+=`<div class="ent"><div class="tx"><small>${esc(new Date(e.ts).toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}</small>${esc(e.text)}</div><button class="btn" data-del="${e.id}" title="Remove">✕</button></div>`});
-      if(!dump.length)h+=`<div class="hint" style="margin-top:12px">Nothing in the dump yet.</div>`;
+      h+=`<div class="doc" id="dpDoc">`;let last='';const dayOf=t=>new Date(t).toLocaleDateString([],{weekday:'long',day:'numeric',month:'long'});
+      dump.forEach(e=>{const day=dayOf(e.ts);if(day!==last){h+=`<div class="day">${esc(day)}</div>`;last=day}
+        h+=`<div class="para"><time>${esc(hm(e.ts))}</time><div class="tx" contenteditable="plaintext-only" spellcheck="true" data-ed="${esc(e.id)}">${esc(e.text)}</div><button class="x" data-del="${esc(e.id)}" title="Remove this paragraph">✕</button></div>`});
+      if(dayOf(Date.now())!==last)h+=`<div class="day">${esc(dayOf(Date.now()))}</div>`;
+      h+=`<textarea id="dpTx" class="new" spellcheck="true" placeholder="${dump.length?'Keep writing…':'Meeting with my supervisor: next meeting 17 Dec 14:00, send draft by Friday, idea: try the new assay…'}"></textarea><div class="hint">Just write. Ctrl+Enter starts a new paragraph, and clicking away or closing saves it. Click any paragraph to change it. Around 20:00, or when you press Plan now, the watcher turns this into a plan you can tick.</div></div>`;
     }else{
-      if(!p)h+=`<div class="hint">No plan yet. The watcher proposes one in the evening, based on your dump.</div>`;
+      if(req)h+=`<div class="hint" style="color:#ffb703;opacity:1">Plan requested at ${esc(hm(state.planNow))}. The watcher on your PC makes it within a few minutes, as long as the PC is on and synced. It shows up here by itself.</div>`;
+      if(!p)h+=`<div class="hint">No plan yet. The watcher proposes one around 20:00 from your dump, or press Plan now.</div>`;
       else{
         h+=`<div class="hint">${esc(p.date||'')} · ${pr?'Tick what you want me to do. Everything unticked is dropped.':'This plan was applied.'}${p.summary?'<br>'+esc(p.summary):''}</div>`;
         TYPES.forEach(([ty,lab])=>{const its=p.items.filter(i=>i.type===ty);if(!its.length)return;h+=`<div class="grp">${lab}</div>`;
@@ -1778,14 +1801,23 @@ buildPalMenu();applyPalette();route(true);
         if(pr)h+=`<div class="row"><button class="btn primary" id="dpGo">Apply ticked (${picked.size})</button><button class="btn" id="dpAll">Tick all</button><button class="btn" id="dpNone">Tick none</button><button class="btn" id="dpSkip">Dismiss plan</button></div>`;
       }
     }
-    box.innerHTML=h+'</div>';wire()}
+    drawing=true;box.innerHTML=h+'</div>';drawing=false;wire()}
   function detail(i){const b=[];if(i.type==='event'){b.push((i.date||'')+(i.start?' '+i.start+(i.end?'–'+i.end:''):''))}
     if(i.type==='task')b.push((i.day||'')+(i.time?' '+i.time:''));if(i.type==='star'){if(i.planet)b.push('on '+i.planet);if(i.due)b.push('due '+i.due)}
     if(i.type==='bubble'&&i.parent)b.push('inside '+i.parent);if(i.type==='obsidian')b.push(i.path||'');if(i.obsidian)b.push('▤ '+i.obsidian);if(i.detail)b.push(i.detail);return b.filter(Boolean).join(' · ')}
   function wire(){
-    box.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tab=b.dataset.t;draw()});
-    $('dpX').onclick=close;
-    const tx=$('dpTx');if(tx){const add=()=>{const v=tx.value.trim();if(!v)return;state.dump=state.dump||[];state.dump.push({id:uid(),ts:Date.now(),text:v});save();badge();draw();setTimeout(()=>{const t=$('dpTx');if(t)t.focus()},0)};$('dpAdd').onclick=add;tx.onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();add()}}}
+    box.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{flush();tab=b.dataset.t;draw()});
+    $('dpX').onclick=close;$('dpNow').onclick=planNow;
+    const tx=$('dpTx');if(tx){tx.value=localStorage.getItem(DK)||'';
+      const grow=()=>{tx.style.height='auto';tx.style.height=Math.max(140,tx.scrollHeight)+'px'};grow();
+      tx.oninput=()=>{localStorage.setItem(DK,tx.value);grow()};
+      tx.onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();if(flush()){draw();setTimeout(()=>{const t=$('dpTx');if(t){t.focus();t.scrollIntoView({block:'nearest'})}},0)}}};
+      tx.onblur=e=>{if(drawing)return;const to=e.relatedTarget;if(to&&box.contains(to))return;if(flush())draw()};
+      const doc=$('dpDoc');doc.onmousedown=e=>{if(e.target===doc){e.preventDefault();tx.focus()}}}
+    box.querySelectorAll('[data-ed]').forEach(el=>{
+      el.onblur=()=>{if(drawing)return;const id=el.dataset.ed,e=(state.dump||[]).find(x=>x.id===id);if(!e)return;const v=el.innerText.replace(/\s+$/,'');
+        if(v===e.text)return;if(!v.trim()){state.dump=state.dump.filter(x=>x.id!==id);save();badge();draw();return}e.text=v;e.edited=Date.now();save()};
+      el.onkeydown=ev=>{if(ev.key==='Escape'){ev.stopPropagation();el.blur()}}});
     box.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{state.dump=(state.dump||[]).filter(e=>e.id!==b.dataset.del);save();badge();draw()});
     box.querySelectorAll('.it input').forEach(c=>{if(c.disabled)return;c.onchange=()=>{c.checked?picked.add(c.dataset.id):picked.delete(c.dataset.id);draw()}});
     const go=$('dpGo');if(go){go.onclick=apply;$('dpAll').onclick=()=>{plan().items.forEach(i=>picked.add(i.id));draw()};$('dpNone').onclick=()=>{picked.clear();draw()};$('dpSkip').onclick=()=>finish([],'dismissed')}}
@@ -1811,7 +1843,8 @@ buildPalMenu();applyPalette();route(true);
     if(window.orbitPlanSync)await window.orbitPlanSync();draw();
     toast(status==='applied'?`Done: ${done.length} item${done.length===1?'':'s'} applied`:'Plan dismissed')}
   function open(t){if(t)tab=t;box.classList.add('on');draw()}
-  function close(){box.classList.remove('on');badge()}
+  function close(){const a=document.activeElement;if(a&&box.contains(a))a.blur();flush();box.classList.remove('on');badge()}
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&flush()&&box.classList.contains('on'))draw()});
   btn.onclick=()=>open(proposed()?'plan':'dump');
   box.addEventListener('mousedown',e=>{if(e.target===box)close()});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&box.classList.contains('on'))close()});
