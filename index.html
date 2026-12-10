@@ -1753,7 +1753,7 @@ buildPalMenu();applyPalette();route(true);
   #dpBox .it b{font-weight:500}#dpBox .it small{display:block;opacity:.65;font-size:11.5px;margin-top:2px}
   #dpBox .row{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;align-items:center}
   #dpBox .dp{display:flex;flex-direction:column}
-  #dpBox .doc{flex:1;width:100%;max-width:780px;margin:6px auto 0;padding:34px 44px 60px;box-sizing:border-box;background:rgba(var(--w),.045);border:1px solid rgba(var(--w),.1);border-radius:6px;font-size:16px;line-height:1.7;cursor:text}
+  #dpBox .doc{flex:1;width:100%;max-width:900px;margin:6px auto 0;padding:34px 44px 60px;box-sizing:border-box;background:rgba(var(--w),.045);border:1px solid rgba(var(--w),.1);border-radius:6px;font-size:16px;line-height:1.7;cursor:text}
   #dpBox .doc .day{font-size:11px;letter-spacing:.2em;text-transform:uppercase;opacity:.45;margin:26px 0 8px 58px}
   #dpBox .doc .day:first-child{margin-top:0}
   #dpBox .para{display:flex;gap:14px;align-items:baseline;margin:0 0 12px}
@@ -1783,7 +1783,7 @@ buildPalMenu();applyPalette();route(true);
   function draw(){
     const p=plan(),dump=state.dump||[],pr=proposed();
     const req=requested(),hm=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',hour12:false});
-    let h=`<div class="dp"><h3>✎ Dump &amp; evening plan</h3><div class="tabs"><button class="btn ${tab==='dump'?'on':''}" data-t="dump">Dump (${dump.length})</button><button class="btn ${tab==='plan'?'on':''}" data-t="plan">Evening plan${pr?' ●':''}</button><span style="flex:1"></span>${req?`<span class="req">Plan requested ${esc(hm(state.planNow))}</span>`:''}<button class="btn" id="dpNow" title="Ask the watcher on your PC to make the plan now instead of at 20:00">${req?'Plan again':'Plan now'}</button><button class="btn" id="dpX">Close</button></div>`;
+    let h=`<div class="dp"><h3>✎ Dump &amp; evening plan</h3><div class="tabs"><button class="btn ${tab==='dump'?'on':''}" data-t="dump">Dump (${dump.length})</button><button class="btn ${tab==='plan'?'on':''}" data-t="plan">Evening plan${pr?' ●':''}</button><span style="flex:1"></span>${req?`<span class="req">Plan requested ${esc(hm(state.planNow))}</span>`:''}<button class="btn" id="dpNow" title="Ask the watcher on your PC to make the plan now instead of at 20:00 (picked up within about 10 minutes)">${req?'Plan again':'Plan now'}</button><button class="btn" id="dpX">Close</button></div>`;
     if(tab==='dump'){
       h+=`<div class="doc" id="dpDoc">`;let last='';const dayOf=t=>new Date(t).toLocaleDateString([],{weekday:'long',day:'numeric',month:'long'});
       dump.forEach(e=>{const day=dayOf(e.ts);if(day!==last){h+=`<div class="day">${esc(day)}</div>`;last=day}
